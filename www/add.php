@@ -1,4 +1,6 @@
 <?php
+require_once "auth.php";
+richiediLogin();
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $tipoForm = $_POST["form_tipo"] ?? "";
 
@@ -64,7 +66,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style/style_add.css">
+    <link rel="stylesheet" href="style/style_index.css">
     <title>Aggiungi - AC Milan Community</title>
 </head>
 <body>

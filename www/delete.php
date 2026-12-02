@@ -1,4 +1,6 @@
 <?php
+require_once "auth.php";
+richiediLogin();
 try {
     $pdo = new PDO(
         "mysql:host=db;dbname=communitydb;charset=utf8mb4",

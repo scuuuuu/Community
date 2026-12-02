@@ -1,14 +1,45 @@
 <?php
+session_start();
+require_once "classi.php";
+
 try {
     $pdo = new PDO(
         "mysql:host=db;dbname=communitydb;charset=utf8mb4",
         getenv("DB_USER"),
         getenv("DB_PASSWORD")
     );
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-    $giocatori = $pdo->query("SELECT * FROM GIOCATORE")->fetchAll(PDO::FETCH_OBJ);
-    $allenatori = $pdo->query("SELECT * FROM ALLENATORE")->fetchAll(PDO::FETCH_OBJ);
-    $trofei = $pdo->query("SELECT * FROM TROFEO")->fetchAll(PDO::FETCH_OBJ);
+    $giocatori = [];
+    foreach ($pdo->query("SELECT * FROM GIOCATORE")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $giocatori[] = new Giocatore(
+            $r["Nome"],
+            $r["Ruolo"],
+            (int)$r["NumeroMaglia"],
+            (int)$r["AnnoArrivo"],
+            (int)$r["IdGiocatore"]
+        );
+    }
+
+    $allenatori = [];
+    foreach ($pdo->query("SELECT * FROM ALLENATORE")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $allenatori[] = new Allenatore(
+            $r["Nome"],
+            $r["AnniPeriodo"],
+            (int)$r["TrofeiVinti"],
+            (int)$r["IdAllenatore"]
+        );
+    }
+
+    $trofei = [];
+    foreach ($pdo->query("SELECT * FROM TROFEO")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $trofei[] = new Trofeo(
+            $r["NomeTrofeo"],
+            (int)$r["AnnoVinto"],
+            $r["Competizione"],
+            (int)$r["IdTrofeo"]
+        );
+    }
 
 } catch (PDOException $e) {
     echo "Errore di connessione: " . htmlspecialchars($e->getMessage());
@@ -29,13 +60,24 @@ try {
         <nav class="menu">
             <ul>
                 <li><a href="index.php">Home</a></li>
-                <li><a href="add.php">Aggiungi</a></li>
-                <li><a href="delete.php">Elimina</a></li>
+                <?php if (!empty($_SESSION["utente"])): ?>
+                    <li><a href="add.php">Aggiungi</a></li>
+                    <li><a href="modify.php">Modifica</a></li>
+                    <li><a href="delete.php">Elimina</a></li>
+                    <li><a href="logout.php">Logout (<?= htmlspecialchars($_SESSION["utente"]) ?>)</a></li>
+                <?php else: ?>
+                    <li><a href="login.php">Login</a></li>
+                    <li><a href="register.php">Registrati</a></li>
+                <?php endif; ?>
             </ul>
         </nav>
     </header>
     
     <div class="table-container">
+        <?php if (isset($_GET["modificato"])): ?>
+            <p>Elemento aggiornato correttamente nel database!</p>
+        <?php endif; ?>
+
         <h2>Leggende Rossonere (Giocatori)</h2>
         <table border="1" cellpadding="10" cellspacing="0">
             <thead>
@@ -48,13 +90,13 @@ try {
             </thead>
             <tbody>
                 <?php if (empty($giocatori)): ?>
-                    <tr><td colspan="4">Nessun giocatore registrato.</td></tr>
+                    <tr><td colspan="4">Nessun giocatore registrato</td></tr>
                 <?php else: foreach ($giocatori as $g): ?>
                     <tr>
-                        <td><?= htmlspecialchars($g->Nome) ?></td>
-                        <td><?= htmlspecialchars($g->Ruolo) ?></td>
-                        <td><?= htmlspecialchars($g->NumeroMaglia) ?></td>
-                        <td><?= htmlspecialchars($g->AnnoArrivo) ?></td>
+                        <td><?= htmlspecialchars($g->nome) ?></td>
+                        <td><?= htmlspecialchars($g->ruolo) ?></td>
+                        <td><?= $g->numeroMaglia ?></td>
+                        <td><?= $g->annoArrivo ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
             </tbody>
@@ -71,12 +113,12 @@ try {
             </thead>
             <tbody>
                 <?php if (empty($allenatori)): ?>
-                    <tr><td colspan="3">Nessun allenatore registrato.</td></tr>
+                    <tr><td colspan="3">Nessun allenatore registrato</td></tr>
                 <?php else: foreach ($allenatori as $a): ?>
                     <tr>
-                        <td><?= htmlspecialchars($a->Nome) ?></td>
-                        <td><?= htmlspecialchars($a->AnniPeriodo) ?></td>
-                        <td><?= htmlspecialchars($a->TrofeiVinti) ?></td>
+                        <td><?= htmlspecialchars($a->nome) ?></td>
+                        <td><?= htmlspecialchars($a->anniPeriodo) ?></td>
+                        <td><?= $a->trofeiVinti ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
             </tbody>
@@ -93,12 +135,12 @@ try {
             </thead>
             <tbody>
                 <?php if (empty($trofei)): ?>
-                    <tr><td colspan="3">Nessun trofeo registrato.</td></tr>
+                    <tr><td colspan="3">Nessun trofeo registrato</td></tr>
                 <?php else: foreach ($trofei as $t): ?>
                     <tr>
-                        <td><?= htmlspecialchars($t->NomeTrofeo) ?></td>
-                        <td><?= htmlspecialchars($t->AnnoVinto) ?></td>
-                        <td><?= htmlspecialchars($t->Competizione) ?></td>
+                        <td><?= htmlspecialchars($t->nomeTrofeo) ?></td>
+                        <td><?= $t->annoVinto ?></td>
+                        <td><?= htmlspecialchars($t->competizione) ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
             </tbody>

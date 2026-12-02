@@ -1,23 +1,31 @@
-/* Stili generali e colori di base (Tema AC Milan) */
-body {
-    font-family: Arial, sans-serif;
-    background-color: #f4f4f4;
-    color: #333;
-    margin: 0;
-    padding: 0;
+* {
+    box-sizing: border-box;
 }
 
-/* Header e Navigazione */
+body {
+    font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    background-color: #0e0f12;
+    background-image: radial-gradient(circle at top, rgba(185, 12, 24, 0.22), transparent 55%);
+    color: #f3f4f6;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+}
+
+/* Header rossonero */
 header {
-    background-color: #990000; /* Rosso Milan */
-    color: #fff;
-    padding: 20px;
+    background: linear-gradient(90deg, #121215 0%, #8f0b14 50%, #121215 100%);
+    padding: 24px 16px;
     text-align: center;
+    border-bottom: 3px solid #d41422;
 }
 
 header h1 {
-    margin: 0 0 10px 0;
-    font-size: 24px;
+    margin: 0 0 14px 0;
+    font-size: 28px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #ffffff;
 }
 
 .menu ul {
@@ -25,87 +33,140 @@ header h1 {
     padding: 0;
     margin: 0;
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 20px;
+    gap: 10px;
 }
 
 .menu a {
+    display: inline-block;
     color: #fff;
+    background-color: rgba(14, 15, 18, 0.75);
     text-decoration: none;
-    font-weight: bold;
-    padding: 5px 10px;
-    border-radius: 4px;
-    transition: background 0.3s;
+    font-weight: 700;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    transition: all 0.2s ease;
 }
 
 .menu a:hover {
-    background-color: #660000;
+    background-color: #d41422;
+    border-color: #ff4d5a;
+    transform: translateY(-2px);
 }
 
-/* Contenitori principali */
-.table-container, .container-forms {
-    max-width: 900px;
-    margin: 30px auto;
-    padding: 20px;
-    background: #fff;
-    border-radius: 8px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+/* Contenitore principale */
+.table-container,
+.container-forms {
+    max-width: 980px;
+    margin: 32px auto;
+    padding: 26px;
+    background-color: #16181d;
+    border-radius: 14px;
+    border: 1px solid #262932;
+    box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
 }
 
 h2 {
-    color: #111;
-    border-bottom: 2px solid #990000;
-    padding-bottom: 5px;
-    margin-top: 30px;
+    color: #ffffff;
     font-size: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-top: 30px;
+    margin-bottom: 14px;
+    padding-left: 12px;
+    border-left: 4px solid #d41422;
 }
 
-/* Tabelle */
+.table-container > h2:first-child,
+.container-forms > h2:first-child,
+.card > h2:first-child {
+    margin-top: 0;
+}
+
+.table-container > p {
+    background-color: rgba(212, 20, 34, 0.14);
+    border: 1px solid rgba(212, 20, 34, 0.45);
+    color: #ffd6da;
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+
+/* Tabelle scure */
 table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 20px;
-    background: #fff;
+    margin-bottom: 26px;
+    background-color: #1c1f26;
+    border-radius: 10px;
+    overflow: hidden;
 }
 
-th, td {
-    padding: 12px;
+th,
+td {
+    padding: 13px 15px;
     text-align: left;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid #2a2e38;
 }
 
 th {
-    background-color: #222; /* Nero elegante */
+    background-color: #232730;
+    color: #f87171;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+}
+
+tbody tr:hover {
+    background-color: rgba(212, 20, 34, 0.12);
+}
+
+/* Link e pulsanti */
+td a,
+.card a {
+    color: #ff6b76;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+td a:hover,
+.card a:hover {
+    text-decoration: underline;
+}
+
+button[type="submit"],
+input[type="submit"] {
+    background: linear-gradient(135deg, #d41422, #930812);
     color: #fff;
-}
-
-tr:hover {
-    background-color: #f9f9f9;
-}
-
-/* Pulsanti e form di eliminazione */
-button[type="submit"], input[type="submit"] {
-    background-color: #990000;
-    color: white;
     border: none;
-    padding: 8px 12px;
-    border-radius: 4px;
+    padding: 10px 18px;
+    border-radius: 8px;
     cursor: pointer;
-    font-weight: bold;
-    transition: background 0.2s;
+    font-weight: 700;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: filter 0.2s ease, transform 0.1s ease;
 }
 
-button[type="submit"]:hover, input[type="submit"]:hover {
-    background-color: #660000;
+button[type="submit"]:hover,
+input[type="submit"]:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
 }
 
-/* Form di inserimento (pagina add.php) */
+/* Card e Form */
 .card {
-    background: #fafafa;
-    border: 1px solid #ddd;
-    padding: 20px;
-    margin-bottom: 20px;
-    border-radius: 6px;
+    background-color: #1d2028;
+    border: 1px solid #2c303b;
+    border-top: 3px solid #d41422;
+    padding: 22px;
+    margin-bottom: 22px;
+    border-radius: 10px;
 }
 
 .card form {
@@ -114,10 +175,42 @@ button[type="submit"]:hover, input[type="submit"]:hover {
     gap: 12px;
 }
 
+.card label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #e5e7eb;
+    margin-bottom: -5px;
+}
+
 .card input[type="text"],
-.card input[type="number"] {
-    padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+.card input[type="number"],
+.card input[type="password"] {
+    padding: 11px 13px;
+    border: 1px solid #343946;
+    border-radius: 8px;
+    background-color: #121418;
+    color: #ffffff;
     font-size: 14px;
+}
+
+.card input[type="text"]:focus,
+.card input[type="number"]:focus,
+.card input[type="password"]:focus {
+    outline: none;
+    border-color: #ff4d5a;
+    box-shadow: 0 0 0 3px rgba(212, 20, 34, 0.25);
+}
+
+@media (max-width: 600px) {
+    .table-container,
+    .container-forms {
+        margin: 16px 10px;
+        padding: 16px;
+    }
+
+    th,
+    td {
+        padding: 10px 8px;
+        font-size: 13px;
+    }
 }
