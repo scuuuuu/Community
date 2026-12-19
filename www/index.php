@@ -2,149 +2,253 @@
 session_start();
 require_once "classi.php";
 
-try {
-    $pdo = new PDO(
+//se l'utente è loggato serve per evidenziare il suo voto e mostrare modifica/elimina
+$idUtenteCorrente=isset($_SESSION["id_utente"])?(int)$_SESSION["id_utente"]:null;
+//paginazione lato server per limitare righe e memoria per richiesta
+$perPagina=25;
+$pagina=max(1,(int)($_GET["page"]??1));
+$offset=($pagina-1)*$perPagina;
+
+try{
+    $pdo=new PDO(
         "mysql:host=db;dbname=communitydb;charset=utf8mb4",
         getenv("DB_USER"),
         getenv("DB_PASSWORD")
     );
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 
-    $giocatori = [];
-    foreach ($pdo->query("SELECT * FROM GIOCATORE")->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $giocatori[] = new Giocatore(
-            $r["Nome"],
-            $r["Ruolo"],
-            (int)$r["NumeroMaglia"],
-            (int)$r["AnnoArrivo"],
-            (int)$r["IdGiocatore"]
-        );
+    //calcola il numero totale di pagine partendo dal conteggio giocatori
+    $totGiocatori=(int)$pdo->query("SELECT COUNT(*) FROM GIOCATORE")->fetchColumn();
+    $totPagine=max(1,(int)ceil($totGiocatori/$perPagina));
+
+    //aggregazione separata in v_agg per non duplicare i conteggi con il join su v_me
+    $sqlGiocatori="
+        SELECT
+            g.IdGiocatore,
+            g.Nome,
+            g.Ruolo,
+            g.NumeroMaglia,
+            g.AnnoArrivo,
+            g.IdUtente,
+            COALESCE(u.Username, 'Community') AS Autore,
+            COALESCE(v_agg.LikeCount, 0) AS LikeCount,
+            COALESCE(v_agg.DislikeCount, 0) AS DislikeCount,
+            COALESCE(v_me.Voto, 0) AS VotoUtente
+        FROM GIOCATORE g
+        LEFT JOIN UTENTE u ON g.IdUtente = u.IdUtente
+        LEFT JOIN (
+            SELECT
+                IdGiocatore,
+                SUM(CASE WHEN Voto = 1 THEN 1 ELSE 0 END) AS LikeCount,
+                SUM(CASE WHEN Voto = -1 THEN 1 ELSE 0 END) AS DislikeCount
+            FROM VOTO_GIOCATORE
+            GROUP BY IdGiocatore
+        ) v_agg ON g.IdGiocatore = v_agg.IdGiocatore
+        LEFT JOIN VOTO_GIOCATORE v_me
+            ON g.IdGiocatore = v_me.IdGiocatore AND v_me.IdUtente = :idUtente
+        ORDER BY g.IdGiocatore DESC
+        LIMIT :limit OFFSET :offset
+    ";
+    $stmtG=$pdo->prepare($sqlGiocatori);
+    $stmtG->bindValue(":idUtente",$idUtenteCorrente??0,PDO::PARAM_INT);
+    $stmtG->bindValue(":limit",$perPagina,PDO::PARAM_INT);
+    $stmtG->bindValue(":offset",$offset,PDO::PARAM_INT);
+    $stmtG->execute();
+
+    //converte le righe del db in oggetti Giocatore
+    $giocatori=[];
+    foreach($stmtG->fetchAll(PDO::FETCH_ASSOC) as $r){
+        $giocatori[]=new Giocatore($r);
     }
 
-    $allenatori = [];
-    foreach ($pdo->query("SELECT * FROM ALLENATORE")->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $allenatori[] = new Allenatore(
-            $r["Nome"],
-            $r["AnniPeriodo"],
-            (int)$r["TrofeiVinti"],
-            (int)$r["IdAllenatore"]
-        );
+    //carica gli ultimi 25 allenatori con eventuale username dell'autore
+    $allenatori=[];
+    foreach($pdo->query("
+        SELECT a.*, COALESCE(u.Username, 'Community') AS Autore
+        FROM ALLENATORE a
+        LEFT JOIN UTENTE u ON a.IdUtente = u.IdUtente
+        ORDER BY a.IdAllenatore DESC
+        LIMIT 25
+    ")->fetchAll(PDO::FETCH_ASSOC) as $r){
+        $allenatori[]=new Allenatore($r);
     }
 
-    $trofei = [];
-    foreach ($pdo->query("SELECT * FROM TROFEO")->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $trofei[] = new Trofeo(
-            $r["NomeTrofeo"],
-            (int)$r["AnnoVinto"],
-            $r["Competizione"],
-            (int)$r["IdTrofeo"]
-        );
+    //carica gli ultimi 25 trofei con eventuale username dell'autore
+    $trofei=[];
+    foreach($pdo->query("
+        SELECT t.*, COALESCE(u.Username, 'Community') AS Autore
+        FROM TROFEO t
+        LEFT JOIN UTENTE u ON t.IdUtente = u.IdUtente
+        ORDER BY t.IdTrofeo DESC
+        LIMIT 25
+    ")->fetchAll(PDO::FETCH_ASSOC) as $r){
+        $trofei[]=new Trofeo($r);
     }
-
-} catch (PDOException $e) {
-    echo "Errore di connessione: " . htmlspecialchars($e->getMessage());
+}catch(PDOException $e){
+    echo "errore di connessione: ".htmlspecialchars($e->getMessage());
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style/style_index.css">
-    <title>Home - AC Milan Community</title>
+    <title>home - ac milan community</title>
 </head>
 <body>
     <header>
-        <h1>AC Milan - Archivio Storico</h1>
+        <h1>ac milan - archivio storico</h1>
         <nav class="menu">
             <ul>
-                <li><a href="index.php">Home</a></li>
-                <?php if (!empty($_SESSION["utente"])): ?>
-                    <li><a href="add.php">Aggiungi</a></li>
-                    <li><a href="modify.php">Modifica</a></li>
-                    <li><a href="delete.php">Elimina</a></li>
-                    <li><a href="logout.php">Logout (<?= htmlspecialchars($_SESSION["utente"]) ?>)</a></li>
-                <?php else: ?>
-                    <li><a href="login.php">Login</a></li>
-                    <li><a href="register.php">Registrati</a></li>
-                <?php endif; ?>
+                <li><a href="index.php">home</a></li>
+                <?php if(!empty($_SESSION["utente"])):?>
+                    <li><a href="add.php">aggiungi</a></li>
+                    <li><a href="modify.php">modifica</a></li>
+                    <li><a href="delete.php">elimina</a></li>
+                <?php else:?>
+                    <li><a href="login.php">login</a></li>
+                    <li><a href="register.php">registrati</a></li>
+                <?php endif;?>
             </ul>
         </nav>
     </header>
-    
+
     <div class="table-container">
-        <?php if (isset($_GET["modificato"])): ?>
-            <p>Elemento aggiornato correttamente nel database!</p>
-        <?php endif; ?>
+        <?php if(isset($_GET["modificato"])):?>
+            <p>elemento aggiornato correttamente nel database!</p>
+        <?php endif;?>
+        <?php if(isset($_GET["registrato"])):?>
+            <p>elemento inserito correttamente nel database!</p>
+        <?php endif;?>
 
-        <h2>Leggende Rossonere (Giocatori)</h2>
+        <h2>leggende rossonere (giocatori)</h2>
         <table border="1" cellpadding="10" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Nome</th>
-                    <th>Ruolo</th>
-                    <th>Numero Maglia</th>
-                    <th>Anno Arrivo</th>
+                    <th>nome</th><th>ruolo</th><th>numero maglia</th><th>anno arrivo</th><th>autore</th><th>valutazione</th><th>gestione</th>
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($giocatori)): ?>
-                    <tr><td colspan="4">Nessun giocatore registrato</td></tr>
-                <?php else: foreach ($giocatori as $g): ?>
+                <?php if(empty($giocatori)):?>
+                    <tr><td colspan="7">nessun giocatore registrato</td></tr>
+                <?php else: foreach($giocatori as $g):?>
                     <tr>
-                        <td><?= htmlspecialchars($g->nome) ?></td>
-                        <td><?= htmlspecialchars($g->ruolo) ?></td>
-                        <td><?= $g->numeroMaglia ?></td>
-                        <td><?= $g->annoArrivo ?></td>
+                        <td><?=htmlspecialchars($g->nome)?></td>
+                        <td><?=htmlspecialchars($g->ruolo)?></td>
+                        <td><?=$g->numeroMaglia?></td>
+                        <td><?=$g->annoArrivo?></td>
+                        <td><?=htmlspecialchars($g->autore)?></td>
+                        <td class="col-voti">
+                            <span class="voto-num">👍 <?=$g->likeCount?></span>
+                            <span class="voto-num">👎 <?=$g->dislikeCount?></span>
+                            <?php if($idUtenteCorrente!==null):?>
+                                <!-- form separati per distinguere in modo esplicito like e dislike -->
+                                <form method="post" action="vota.php" class="voto-form">
+                                    <input type="hidden" name="id_giocatore" value="<?=$g->id?>">
+                                    <input type="hidden" name="voto" value="1">
+                                    <button type="submit" class="btn-emoji <?=$g->votoUtente===1?'attivo':''?>" title="like">👍</button>
+                                </form>
+                                <form method="post" action="vota.php" class="voto-form">
+                                    <input type="hidden" name="id_giocatore" value="<?=$g->id?>">
+                                    <input type="hidden" name="voto" value="-1">
+                                    <button type="submit" class="btn-emoji <?=$g->votoUtente===-1?'attivo':''?>" title="dislike">👎</button>
+                                </form>
+                            <?php endif;?>
+                        </td>
+                        <td>
+                            <!-- nasconde le azioni sui record altrui; il controllo resta comunque sul server -->
+                            <?php if($g->isAutore($idUtenteCorrente)):?>
+                                <a href="modify.php?tipo=giocatore&id=<?=$g->id?>">modifica</a>
+                                <form action="delete.php" method="POST" style="display:inline;" onsubmit="return confirm('sei sicuro di voler eliminare questo giocatore?');">
+                                    <input type="hidden" name="id" value="<?=$g->id?>">
+                                    <input type="hidden" name="table" value="giocatore">
+                                    <button type="submit">elimina</button>
+                                </form>
+                            <?php else:?>
+                                <span>—</span>
+                            <?php endif;?>
+                        </td>
                     </tr>
-                <?php endforeach; endif; ?>
+                <?php endforeach; endif;?>
             </tbody>
         </table>
 
-        <h2>Gli Allenatori</h2>
+        <p>
+            pagina <?=$pagina?> di <?=$totPagine?>
+            <?php if($pagina>1):?>
+                | <a href="index.php?page=<?=$pagina-1?>">precedente</a>
+            <?php endif;?>
+            <?php if($pagina<$totPagine):?>
+                | <a href="index.php?page=<?=$pagina+1?>">successiva</a>
+            <?php endif;?>
+        </p>
+
+        <h2>gli allenatori</h2>
         <table border="1" cellpadding="10" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Nome Allenatore</th>
-                    <th>Periodo</th>
-                    <th>Trofei Vinti</th>
-                </tr>
-            </thead>
+            <thead><tr><th>nome allenatore</th><th>periodo</th><th>trofei vinti</th><th>autore</th><th>gestione</th></tr></thead>
             <tbody>
-                <?php if (empty($allenatori)): ?>
-                    <tr><td colspan="3">Nessun allenatore registrato</td></tr>
-                <?php else: foreach ($allenatori as $a): ?>
+                <?php if(empty($allenatori)):?>
+                    <tr><td colspan="5">nessun allenatore registrato</td></tr>
+                <?php else: foreach($allenatori as $a):?>
                     <tr>
-                        <td><?= htmlspecialchars($a->nome) ?></td>
-                        <td><?= htmlspecialchars($a->anniPeriodo) ?></td>
-                        <td><?= $a->trofeiVinti ?></td>
+                        <td><?=htmlspecialchars($a->nome)?></td>
+                        <td><?=htmlspecialchars($a->anniPeriodo)?></td>
+                        <td><?=$a->trofeiVinti?></td>
+                        <td><?=htmlspecialchars($a->autore)?></td>
+                        <td>
+                            <?php if($a->isAutore($idUtenteCorrente)):?>
+                                <a href="modify.php?tipo=allenatore&id=<?=$a->id?>">modifica</a>
+                                <form action="delete.php" method="POST" style="display:inline;" onsubmit="return confirm('sei sicuro di voler eliminare questo allenatore?');">
+                                    <input type="hidden" name="id" value="<?=$a->id?>">
+                                    <input type="hidden" name="table" value="allenatore">
+                                    <button type="submit">elimina</button>
+                                </form>
+                            <?php else:?>
+                                <span>—</span>
+                            <?php endif;?>
+                        </td>
                     </tr>
-                <?php endforeach; endif; ?>
+                <?php endforeach; endif;?>
             </tbody>
         </table>
 
-        <h2>Bacheca Trofei</h2>
+        <h2>bacheca trofei</h2>
         <table border="1" cellpadding="10" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Trofeo</th>
-                    <th>Anno</th>
-                    <th>Competizione</th>
-                </tr>
-            </thead>
+            <thead><tr><th>trofeo</th><th>anno</th><th>competizione</th><th>autore</th><th>gestione</th></tr></thead>
             <tbody>
-                <?php if (empty($trofei)): ?>
-                    <tr><td colspan="3">Nessun trofeo registrato</td></tr>
-                <?php else: foreach ($trofei as $t): ?>
+                <?php if(empty($trofei)):?>
+                    <tr><td colspan="5">nessun trofeo registrato</td></tr>
+                <?php else: foreach($trofei as $t):?>
                     <tr>
-                        <td><?= htmlspecialchars($t->nomeTrofeo) ?></td>
-                        <td><?= $t->annoVinto ?></td>
-                        <td><?= htmlspecialchars($t->competizione) ?></td>
+                        <td><?=htmlspecialchars($t->nomeTrofeo)?></td>
+                        <td><?=$t->annoVinto?></td>
+                        <td><?=htmlspecialchars($t->competizione)?></td>
+                        <td><?=htmlspecialchars($t->autore)?></td>
+                        <td>
+                            <?php if($t->isAutore($idUtenteCorrente)):?>
+                                <a href="modify.php?tipo=trofeo&id=<?=$t->id?>">modifica</a>
+                                <form action="delete.php" method="POST" style="display:inline;" onsubmit="return confirm('sei sicuro di voler eliminare questo trofeo?');">
+                                    <input type="hidden" name="id" value="<?=$t->id?>">
+                                    <input type="hidden" name="table" value="trofeo">
+                                    <button type="submit">elimina</button>
+                                </form>
+                            <?php else:?>
+                                <span>—</span>
+                            <?php endif;?>
+                        </td>
                     </tr>
-                <?php endforeach; endif; ?>
+                <?php endforeach; endif;?>
             </tbody>
         </table>
     </div>
+
+    <?php if(!empty($_SESSION["utente"])):?>
+        <div class="footer-logout">
+            <form action="logout.php" method="POST">
+                <button type="submit">esci (<?=htmlspecialchars($_SESSION["utente"])?>)</button>
+            </form>
+        </div>
+    <?php endif;?>
 </body>
 </html>

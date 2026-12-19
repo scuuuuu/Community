@@ -214,3 +214,30 @@ input[type="submit"]:hover {
         font-size: 13px;
     }
 }
+.col-voti {
+    white-space: nowrap;
+}
+
+.voto-num {
+    margin-right: 4px;
+    font-size: 0.9rem;
+}
+
+.voto-form {
+    display: inline;
+    margin: 0;
+}
+
+.btn-emoji {
+    padding: 2px 6px;
+    border: 1px solid #555;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.btn-emoji.attivo {
+    border-color: #fb090b;
+    background: rgba(251, 9, 11, 0.2);
+}
