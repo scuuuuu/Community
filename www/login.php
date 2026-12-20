@@ -1,9 +1,12 @@
 <?php
+//avvia o riprende la sessione per poter salvare l'utente dopo l'autenticazione
 session_start();
+//conterrà il messaggio di errore da mostrare in caso di credenziali errate o problemi db
 $errore="";
 
 //gestisce l'invio delle credenziali solo tramite post
 if($_SERVER["REQUEST_METHOD"]==="POST"){
+    //ripulisce gli spazi esterni dallo username; la password non va trimmata per non alterarla
     $username=trim($_POST["username"]??"");
     $password=$_POST["password"]??"";
 
@@ -14,7 +17,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
             getenv("DB_USER"),
             getenv("DB_PASSWORD")
         );
-        //fa lanciare eccezioni in caso di errori sql
+        //fa lanciare eccezioni in caso di errori sql o di connessione
         $pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 
         //prepared statement per evitare sql injection sul nome utente
@@ -22,17 +25,20 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
         $stmt->execute([$username]);
         $utente=$stmt->fetch(PDO::FETCH_ASSOC);
 
-        //verifica la password contro l'hash salvato e rigenera l'id di sessione
+        //verifica la password contro l'hash salvato e rigenera l'id di sessione contro session fixation
         if($utente&&password_verify($password,$utente["PasswordHash"])){
             session_regenerate_id(true);
+            //salva username e id tipizzato in sessione per i controlli di accesso e proprietà
             $_SESSION["utente"]=$utente["Username"];
             $_SESSION["id_utente"]=(int)$utente["IdUtente"];
+            //redirect dopo post per evitare reinvii del form al refresh
             header("Location: index.php");
             exit;
         }
-        //messaggio generico per non esporre dettagli sull'account
+        //messaggio generico per non esporre dettagli sull'esistenza dell'account
         $errore="nome utente o password non validi";
     }catch(PDOException $e){
+        //nasconde i dettagli tecnici del database all'utente finale
         $errore="errore database.";
     }
 }
@@ -60,9 +66,11 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
     <div class="table-container">
         <div class="card">
             <h2>accedi alla community</h2>
+            <!-- mostra l'eventuale errore di autenticazione escapando l'output per xss -->
             <?php if($errore!==""):?>
                 <p><?=htmlspecialchars($errore)?></p>
             <?php endif;?>
+            <!-- invio post verso la stessa pagina per validare le credenziali -->
             <form method="post" action="login.php">
                 <label>nome utente</label>
                 <input type="text" name="username" required>

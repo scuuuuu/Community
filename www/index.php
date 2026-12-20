@@ -1,24 +1,30 @@
 <?php
+//avvia o riprende la sessione per leggere stato di login e id utente
 session_start();
+//carica i modelli di dominio (giocatore, allenatore, trofeo) e i metodi di controllo
 require_once "classi.php";
 
 //se l'utente è loggato serve per evidenziare il suo voto e mostrare modifica/elimina
 $idUtenteCorrente=isset($_SESSION["id_utente"])?(int)$_SESSION["id_utente"]:null;
 //paginazione lato server per limitare righe e memoria per richiesta
 $perPagina=25;
+//impedisce pagine minori di 1 se qualcuno altera il parametro in querystring
 $pagina=max(1,(int)($_GET["page"]??1));
 $offset=($pagina-1)*$perPagina;
 
 try{
+    //apre la connessione pdo verso il servizio mysql di docker
     $pdo=new PDO(
         "mysql:host=db;dbname=communitydb;charset=utf8mb4",
         getenv("DB_USER"),
         getenv("DB_PASSWORD")
     );
+    //fa lanciare eccezioni in caso di errori sql o di connessione
     $pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 
     //calcola il numero totale di pagine partendo dal conteggio giocatori
     $totGiocatori=(int)$pdo->query("SELECT COUNT(*) FROM GIOCATORE")->fetchColumn();
+    //almeno 1 pagina anche se la tabella è vuota
     $totPagine=max(1,(int)ceil($totGiocatori/$perPagina));
 
     //aggregazione separata in v_agg per non duplicare i conteggi con il join su v_me
@@ -50,12 +56,13 @@ try{
         LIMIT :limit OFFSET :offset
     ";
     $stmtG=$pdo->prepare($sqlGiocatori);
+    //binding esplicito intero necessario per limit, offset e confronto su id utente
     $stmtG->bindValue(":idUtente",$idUtenteCorrente??0,PDO::PARAM_INT);
     $stmtG->bindValue(":limit",$perPagina,PDO::PARAM_INT);
     $stmtG->bindValue(":offset",$offset,PDO::PARAM_INT);
     $stmtG->execute();
 
-    //converte le righe del db in oggetti Giocatore
+    //converte le righe del db in oggetti giocatore
     $giocatori=[];
     foreach($stmtG->fetchAll(PDO::FETCH_ASSOC) as $r){
         $giocatori[]=new Giocatore($r);
@@ -85,6 +92,7 @@ try{
         $trofei[]=new Trofeo($r);
     }
 }catch(PDOException $e){
+    //stampa l'errore escapato per evitare xss durante il debug
     echo "errore di connessione: ".htmlspecialchars($e->getMessage());
 }
 ?>
@@ -102,6 +110,7 @@ try{
         <nav class="menu">
             <ul>
                 <li><a href="index.php">home</a></li>
+                <!-- mostra le azioni di scrittura solo agli utenti autenticati -->
                 <?php if(!empty($_SESSION["utente"])):?>
                     <li><a href="add.php">aggiungi</a></li>
                     <li><a href="modify.php">modifica</a></li>
@@ -115,6 +124,7 @@ try{
     </header>
 
     <div class="table-container">
+        <!-- messaggi di feedback dopo redirect prg -->
         <?php if(isset($_GET["modificato"])):?>
             <p>elemento aggiornato correttamente nel database!</p>
         <?php endif;?>
@@ -122,6 +132,7 @@ try{
             <p>elemento inserito correttamente nel database!</p>
         <?php endif;?>
 
+        <!-- tabella giocatori con voti e controlli di proprietà -->
         <h2>leggende rossonere (giocatori)</h2>
         <table border="1" cellpadding="10" cellspacing="0">
             <thead>
@@ -174,6 +185,7 @@ try{
             </tbody>
         </table>
 
+        <!-- navigazione tra le pagine dei giocatori -->
         <p>
             pagina <?=$pagina?> di <?=$totPagine?>
             <?php if($pagina>1):?>
@@ -184,6 +196,7 @@ try{
             <?php endif;?>
         </p>
 
+        <!-- tabella allenatori -->
         <h2>gli allenatori</h2>
         <table border="1" cellpadding="10" cellspacing="0">
             <thead><tr><th>nome allenatore</th><th>periodo</th><th>trofei vinti</th><th>autore</th><th>gestione</th></tr></thead>
@@ -213,6 +226,7 @@ try{
             </tbody>
         </table>
 
+        <!-- tabella trofei -->
         <h2>bacheca trofei</h2>
         <table border="1" cellpadding="10" cellspacing="0">
             <thead><tr><th>trofeo</th><th>anno</th><th>competizione</th><th>autore</th><th>gestione</th></tr></thead>
@@ -243,6 +257,7 @@ try{
         </table>
     </div>
 
+    <!-- logout tramite post per evitare chiusure accidentali da link -->
     <?php if(!empty($_SESSION["utente"])):?>
         <div class="footer-logout">
             <form action="logout.php" method="POST">

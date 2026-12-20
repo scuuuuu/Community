@@ -1,25 +1,29 @@
 <?php
+//include l'helper di autenticazione e assicura che la sessione sia avviata
 require_once "auth.php";
-//impedisce l'accesso anonimo alla pagina di inserimento
+//blocca l'accesso anonimo: se l'utente non è loggato reindirizza a login.php
 richiediLogin();
 
-//l'autore viene sempre letto dalla sessione per evitare falsificazioni dal form
+//recupera l'id dalla sessione e non dal form così nessuno può assegnare record ad altri
 $idUtente=(int)$_SESSION["id_utente"];
 $errore="";
 
+//elabora l'inserimento solo quando il form viene inviato via post
 if($_SERVER["REQUEST_METHOD"]==="POST"){
-    //identifica quale card ha inviato la richiesta
+    //campo nascosto usato per capire quale dei tre form è stato inviato
     $tipoForm=$_POST["form_tipo"]??"";
 
     try{
+        //apre la connessione pdo verso il container mysql usando le variabili d'ambiente
         $pdo=new PDO(
             "mysql:host=db;dbname=communitydb;charset=utf8mb4",
             getenv("DB_USER"),
             getenv("DB_PASSWORD")
         );
+        //attiva le eccezioni così gli errori sql vengono intercettati dal catch
         $pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 
-        //inserisce un nuovo giocatore con cast numerico sui campi interi
+        //gestisce l'inserimento di un giocatore con prepared statement e cast numerici
         if($tipoForm==="giocatore"){
             $sql="INSERT INTO GIOCATORE (Nome, Ruolo, NumeroMaglia, AnnoArrivo, IdUtente) VALUES (?, ?, ?, ?, ?)";
             $pdo->prepare($sql)->execute([
@@ -29,11 +33,11 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
                 (int)($_POST["anno"]??0),
                 $idUtente
             ]);
-            //pattern post/redirect/get per evitare duplicati al refresh
+            //redirect dopo post per evitare inserimenti duplicati se si ricarica la pagina
             header("Location: index.php?registrato=1");
             exit;
         }
-        //inserisce un nuovo allenatore
+        //gestisce l'inserimento di un allenatore associato all'utente corrente
         if($tipoForm==="allenatore"){
             $sql="INSERT INTO ALLENATORE (Nome, AnniPeriodo, TrofeiVinti, IdUtente) VALUES (?, ?, ?, ?)";
             $pdo->prepare($sql)->execute([
@@ -45,7 +49,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
             header("Location: index.php?registrato=1");
             exit;
         }
-        //inserisce un nuovo trofeo
+        //gestisce l'inserimento di un trofeo nella bacheca storica
         if($tipoForm==="trofeo"){
             $sql="INSERT INTO TROFEO (NomeTrofeo, AnnoVinto, Competizione, IdUtente) VALUES (?, ?, ?, ?)";
             $pdo->prepare($sql)->execute([
@@ -58,6 +62,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
             exit;
         }
     }catch(PDOException $e){
+        //evita di mostrare dettagli interni del db all'utente finale
         $errore="errore durante l'inserimento nel database.";
     }
 }
@@ -84,10 +89,12 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
     </header>
 
     <div class="container-forms">
+        <!-- mostra l'errore sql solo se il try/catch ha intercettato un problema -->
         <?php if($errore!==""):?>
             <p><?=htmlspecialchars($errore)?></p>
         <?php endif;?>
 
+        <!-- card dedicata all'inserimento di un nuovo giocatore -->
         <div class="card">
             <h2>aggiungi giocatore rossonero</h2>
             <form method="post" action="add.php">
@@ -100,6 +107,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
             </form>
         </div>
 
+        <!-- card dedicata all'inserimento di un nuovo allenatore -->
         <div class="card">
             <h2>aggiungi allenatore</h2>
             <form method="post" action="add.php">
@@ -111,6 +119,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
             </form>
         </div>
 
+        <!-- card dedicata all'inserimento di un nuovo trofeo -->
         <div class="card">
             <h2>aggiungi trofeo in bacheca</h2>
             <form method="post" action="add.php">
@@ -123,6 +132,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
         </div>
     </div>
 
+    <!-- logout tramite post per evitare chiusure di sessione accidentali da link get -->
     <div class="footer-logout">
         <form action="logout.php" method="POST">
             <button type="submit">esci (<?=htmlspecialchars($_SESSION["utente"])?>)</button>
